@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>London Trip Itinerary</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #fafafa;
+      color: #18181b;
+    }
+
+    /* Custom Leaflet numbered pin marker */
+    .stop-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background-color: #18181b;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .stop-marker.is-active {
+      background-color: #d94626;
+      transform: scale(1.25);
+      box-shadow: 0 4px 14px rgba(217, 70, 38, 0.45);
+      z-index: 1000 !important;
+    }
+
+    /* Keep Leaflet attribution subtle and clean */
+    .leaflet-container {
+      font-family: 'Inter', sans-serif;
+      background: #f4f4f5;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+    }
+
+    .leaflet-popup-content {
+      margin: 10px 12px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    /* Smooth row highlight */
+    .timeline-item {
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .timeline-item.is-active .timeline-dot {
+      background-color: #d94626;
+      border-color: #fed7aa;
+      transform: scale(1.2);
+    }
+
+    .timeline-dot {
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen sm:h-screen sm:overflow-hidden antialiased">
+  <!-- Password Gate Modal -->
+  <div id="password-gate" class="fixed inset-0 z-[2000] flex items-center justify-center bg-zinc-50/95 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 shadow-sm">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-11 h-11 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-900 mb-3">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h2 class="text-xl font-semibold tracking-tight text-zinc-900">London Trip Itinerary</h2>
+      </div>
+      <form id="password-form" class="space-y-3">
+        <input
+          id="password-input"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Password"
+          required
+          class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 transition-colors"
+        />
+        <p id="password-error" class="hidden text-xs font-medium text-red-600 text-center">Incorrect password. Please try again.</p>
+        <button
+          type="submit"
+          class="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:text-zinc-900 hover:bg-zinc-50 transition-colors shadow-sm cursor-pointer"
+        >
+          Unlock
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-content" class="hidden w-full sm:h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col">
+    <!-- Header & Date Selector -->
+    <header class="shrink-0 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 sm:gap-6 pb-2 sm:pb-6 border-b-0 sm:border-b border-zinc-200">
+      <div>
+        <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-900">
+          London Trip Itinerary
+        </h1>
+        <p class="mt-1.5 text-base sm:text-lg font-normal text-zinc-500">
+          New Years 2026 - 2027
+        </p>
+      </div>
+
+      <div class="flex lg:inline-flex w-full lg:w-auto p-0.5 sm:p-1 rounded-lg sm:rounded-xl bg-zinc-200/70" role="tablist" aria-label="Date Selector">
+        <button
+          id="btn-day1"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="flex-1 lg:flex-none text-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 bg-white text-zinc-900 shadow-sm cursor-pointer"
+        >
+          Dec 31, 2026
+        </button>
+        <button
+          id="btn-day2"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="flex-1 lg:flex-none text-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 text-zinc-600 hover:text-zinc-900 cursor-pointer"
+        >
+          Jan 1, 2027
+        </button>
+        <button
+          id="btn-day3"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="flex-1 lg:flex-none text-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 text-zinc-600 hover:text-zinc-900 cursor-pointer"
+        >
+          Jan 2, 2027
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="mt-4 sm:mt-6 sm:flex-1 min-h-0 flex flex-col-reverse sm:grid sm:grid-cols-3 gap-4 sm:gap-8 sm:items-start">
+      <!-- Timetable (Vertical Timeline) -->
+      <section id="timeline-section" class="relative w-full h-[75vh] shrink-0 sm:shrink sm:flex-1 min-h-0 sm:h-full overflow-y-auto sm:col-span-2 rounded-2xl border border-zinc-200 bg-white shadow-sm p-5 sm:p-8">
+        <button
+          id="btn-expand-timeline"
+          type="button"
+          aria-label="Expand timeline"
+          title="Expand timeline"
+          class="sticky top-0 float-right z-20 p-2 rounded-lg border border-zinc-200 bg-white/95 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer shadow-sm"
+        >
+          <svg id="icon-expand" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <svg id="icon-collapse" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 14 10 14 10 20"></polyline>
+            <polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="14" y1="10" x2="21" y2="3"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+        <div id="timeline-body" class="relative space-y-6">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </section>
+
+      <!-- Interactive Map -->
+      <section id="map-section" class="w-full shrink-0 sm:col-span-1 flex flex-col gap-3">
+        <div id="map-card" class="relative rounded-2xl overflow-hidden border border-zinc-200 bg-white shadow-sm">
+          <button
+            id="btn-expand-map"
+            type="button"
+            aria-label="Expand map"
+            title="Expand map"
+            class="absolute top-3 right-3 z-[1000] p-2 rounded-lg border border-zinc-200 bg-white/95 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer shadow-sm"
+          >
+            <svg id="icon-map-expand" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icon-map-collapse" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+          <div id="map" class="w-full aspect-[5/3] min-h-[260px]"></div>
+        </div>
+        <a
+          id="google-maps-link"
+          href="https://www.google.com/maps/dir/51.518667,-0.068582/Tower+Bridge,+Tower+Bridge+Rd,+London+SE1+2UP/Borough+Market,+London+SE1+9AH/Tate+Modern,+Bankside,+London+SE1+9TG/London+Eye,+Riverside+Building,+County+Hall,+Westminster+Bridge+Rd,+London+SE1+7PB/Westminster+Bridge,+London+SW1A+2JH/Downing+St,+London/St+James's+Park,+London+SW1A+2BJ/Buckingham+Palace+Garden,+Buckingham+Palace,+Constitution+Hill,+Spur+Rd,+London+SW1A+1AA/City+of+London,+London/@51.5095393,-0.1897119,12z/data=!4m58!4m57!1m1!4e1!1m5!1m1!1s0x487603438b65db49:0x9e78421a085a6f2d!2m2!1d-0.0753565!2d51.5054564!1m5!1m1!1s0x4876035775cf660f:0x3128e7e59ca044b9!2m2!1d-0.0904808!2d51.5055826!1m5!1m1!1s0x487604a931761995:0x1ffc6f23e06b9be7!2m2!1d-0.0993564!2d51.5075953!1m5!1m1!1s0x487604b900d26973:0x4291f3172409ea92!2m2!1d-0.1195192!2d51.5031864!1m5!1m1!1s0x487604c693fca1a1:0xd697942be6dd609e!2m2!1d-0.1219645!2d51.5008638!1m5!1m1!1s0x487604c56c62ad19:0x4514c146072d8c!2m2!1d-0.1275902!2d51.5032564!1m5!1m1!1s0x487604dac0b1e01b:0xff55707680ba1d5f!2m2!1d-0.1339534!2d51.502967!1m5!1m1!1s0x48760526be03d8d9:0xb2f6de4d52b68d21!2m2!1d-0.1460413!2d51.5011202!1m5!1m1!1s0x487603554edf855f:0xa1185c8d19184c0!2m2!1d-0.0890441!2d51.5134068!3e2?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-700 hover:text-zinc-900 hover:bg-zinc-50 transition-colors shadow-sm"
+        >
+          <svg class="w-4 h-4 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+          Open route in Google Maps
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Google Maps external route links for each day
+    const GOOGLE_MAPS_LINKS = {
+      day1: "https://www.google.com/maps/dir/51.518667,-0.068582/Tower+Bridge,+Tower+Bridge+Rd,+London+SE1+2UP/Borough+Market,+London+SE1+9AH/Tate+Modern,+Bankside,+London+SE1+9TG/London+Eye,+Riverside+Building,+County+Hall,+Westminster+Bridge+Rd,+London+SE1+7PB/Westminster+Bridge,+London+SW1A+2JH/Downing+St,+London/St+James's+Park,+London+SW1A+2BJ/Buckingham+Palace+Garden,+Buckingham+Palace,+Constitution+Hill,+Spur+Rd,+London+SW1A+1AA/City+of+London,+London/@51.5095393,-0.1897119,12z/data=!4m58!4m57!1m1!4e1!1m5!1m1!1s0x487603438b65db49:0x9e78421a085a6f2d!2m2!1d-0.0753565!2d51.5054564!1m5!1m1!1s0x4876035775cf660f:0x3128e7e59ca044b9!2m2!1d-0.0904808!2d51.5055826!1m5!1m1!1s0x487604a931761995:0x1ffc6f23e06b9be7!2m2!1d-0.0993564!2d51.5075953!1m5!1m1!1s0x487604b900d26973:0x4291f3172409ea92!2m2!1d-0.1195192!2d51.5031864!1m5!1m1!1s0x487604c693fca1a1:0xd697942be6dd609e!2m2!1d-0.1219645!2d51.5008638!1m5!1m1!1s0x487604c56c62ad19:0x4514c146072d8c!2m2!1d-0.1275902!2d51.5032564!1m5!1m1!1s0x487604dac0b1e01b:0xff55707680ba1d5f!2m2!1d-0.1339534!2d51.502967!1m5!1m1!1s0x48760526be03d8d9:0xb2f6de4d52b68d21!2m2!1d-0.1460413!2d51.5011202!1m5!1m1!1s0x487603554edf855f:0xa1185c8d19184c0!2m2!1d-0.0890441!2d51.5134068!3e2?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D",
+      day2: "https://www.google.com/maps?geocode=FaQSEgMdKu7-_ynNm01ftRx2SDHPJzKxTZOuEw%3D%3D;FakgEgMd5tj-_ymHr7catBx2SDG81AImqz7yog%3D%3D;FZMzEgMdsOf-_ymNSBqGrR12SDEMtXbNmuDhyQ%3D%3D;Fa5FEgMdP-_-_ylR78Rfsxx2SDFTK4UZk-m62w%3D%3D;FfREEgMd4Cf__ynLE6Gn2xx2SDHdyIVwB94bVw%3D%3D;FQdPEgMdadX-_ykpSuMbvBx2SDFt9O4oMGBZcg%3D%3D;FZ8vEgMdCNH-_yk3p5hhAB12SDFsMv3x-EieEw%3D%3D;FU8bEgMdGur-_ynbCw3JqR12SDGcLODOA9S2og%3D%3D&daddr=Old+Spitalfields+Market,+Horner+Square,+London,+UK+to:Beigel+Bake,+Brick+Lane,+London,+UK+to:Columbia+Road+Flower+Market,+Columbia+Road,+London,+UK+to:Young+V%26A,+Cambridge+Heath+Road,+London,+UK+to:Museum+of+the+Home,+Kingsland+Road,+London,+UK+to:Birth+of+Venus+mural,+Shoreditch+High+Street,+London,+UK+to:Babel+Grill+House,+Brick+Lane,+London,+UK&saddr=Whitechapel+Gallery,+Whitechapel+High+Street,+London,+UK&dirflg=w&ftid=0x48761cb55f4d9bcd:0x13ae934db13227cf;0x48761da9c90d0bdb:0xa2b6d403cee02c9c&lucs=,94231188,100821559,100849095,100838877,121816461,100798797,100848087&g_ep=CAISEjI2LjQ5LjAuMDMyMjM0MjQ2MBgAILq3CypFLDk0MjMxMTg4LDEwMDgyMTU1OSwxMDA4NDkwOTUsMTAwODM4ODc3LDEyMTgxNjQ2MSwxMDA3OTg3OTcsMTAwODQ4MDg3QgJUSA%3D%3D&skid=1450a424-f9c0-440a-b250-1d7e836e4336&g_st=ia",
+      day3: "https://www.google.com/maps/dir/Whitechapel+Gallery,+Whitechapel+High+St,+London+E1+7QX/The+National+Gallery,+Trafalgar+Square,+London+WC2N+5DN/The+British+Museum,+Great+Russell+St,+London+WC1B+3DG/"
+    };
+
+    // Exact itinerary dataset for all three days
+    const ITINERARY_DATA = {
+      day1: [
+        {
+          stop: 1,
+          time: "11:00 AM",
+          location: "Whitechapel Gallery",
+          gettingThere: "Starting point",
+          whatToSee: "Start your walk from Whitechapel Gallery heading south toward the Thames.",
+          cost: "Free",
+          coords: [51.5160, -0.0701],
+          segmentFromPrev: null
+        },
+        {
+          stop: 2,
+          time: "11:25 – 11:45 AM",
+          location: "Tower Bridge",
+          gettingThere: "Walk south from Whitechapel Gallery",
+          whatToSee: "Cross on the right side for the best views of both riverbanks, then walk along the Queen's Walkway for another photo perspective.",
+          cost: "Free (crossing) / Exhibition: Paid entry for high-level walkways/engine rooms",
+          coords: [51.5054564, -0.0753565],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 3,
+          time: "11:55 AM – 12:55 PM",
+          location: "Borough Market",
+          gettingThere: "Walk west along the south bank",
+          whatToSee: "Relaxed lunch—sit down at a nearby pub or sample street food and artisanal products at the market.",
+          cost: "Paid (food/drink)",
+          coords: [51.5055826, -0.0904808],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 4,
+          time: "1:05 – 1:35 PM",
+          location: "Tate Modern",
+          gettingThere: "Walk west along Bankside from Borough Market",
+          whatToSee: "Explore Britain's national gallery of international modern art inside the former Bankside Power Station and enjoy views across the river.",
+          cost: "Free (permanent collection) / Special exhibitions: Ticketed",
+          coords: [51.5075953, -0.0993564],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 5,
+          time: "1:50 – 2:10 PM",
+          location: "London Eye",
+          gettingThere: "Walk west along the South Bank",
+          whatToSee: "Catch your first glimpse of the iconic wheel and explore popular photo spots along the riverfront.",
+          cost: "Free (exterior) / Ride: £29+ online advance / £39 walk-up",
+          coords: [51.5031864, -0.1195192],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 6,
+          time: "2:10 – 2:25 PM",
+          location: "Westminster Bridge",
+          gettingThere: "Walk across the bridge",
+          whatToSee: "Snap classic photos of the London Eye, Big Ben, and the Houses of Parliament as you cross to the north bank.",
+          cost: "Free",
+          coords: [51.5008638, -0.1219645],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 7,
+          time: "2:25 – 2:40 PM",
+          location: "Downing Street",
+          gettingThere: "Walk north from the bridge along Whitehall",
+          whatToSee: "Pass Downing Street (the Prime Minister's residence) and the Royal Horse Guards before heading into the park.",
+          cost: "Free",
+          coords: [51.5032564, -0.1275902],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 8,
+          time: "2:40 – 3:05 PM",
+          location: "St James's Park",
+          gettingThere: "Walk west from Whitehall",
+          whatToSee: "Relax, enjoy the flowers, and spot wildlife around the lake.",
+          cost: "Free",
+          coords: [51.502967, -0.1339534],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 9,
+          time: "3:05 – 3:35 PM",
+          location: "Buckingham Palace Garden",
+          gettingThere: "Exit the west end of the park",
+          whatToSee: "Visit the palace gates, Queen Victoria Memorial, and Buckingham Palace Garden.",
+          cost: "Free (exterior)",
+          coords: [51.5011202, -0.1460413],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 10,
+          time: "3:55 – 4:30 PM",
+          location: "City of London",
+          gettingThere: "Head east back to the City of London (Tube or walk)",
+          whatToSee: "Finish the route in the original Roman settlement (one square mile), with modern skyscrapers and historic buildings and monuments.",
+          cost: "Free",
+          coords: [51.5134068, -0.0890441],
+          segmentFromPrev: "tube"
+        }
+      ],
+      day2: [
+        {
+          stop: 1,
+          time: "10:00 – 10:15 AM",
+          location: "Whitechapel Gallery",
+          gettingThere: "Starting point",
+          whatToSee: "Start your walk from Whitechapel Gallery heading northwest toward Spitalfields.",
+          cost: "Free",
+          coords: [51.5160, -0.0701],
+          segmentFromPrev: null
+        },
+        {
+          stop: 2,
+          time: "10:25 AM – 11:45 AM",
+          location: "Old Spitalfields Market",
+          gettingThere: "10-minute walk from Whitechapel Gallery",
+          whatToSee: "Browse under the Victorian roof. Since Jan 1 is the first Friday of the month, it's Vinyl Friday with record stalls, plus selected food and retail traders open.",
+          cost: "Free to browse / Paid: lunch/shopping",
+          coords: [51.5197, -0.0754],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 3,
+          time: "11:55 AM – 12:30 PM",
+          location: "Beigel Bake (Brick Lane)",
+          gettingThere: "Walk ~10 min northeast along Brick Lane",
+          whatToSee: "Explore Brick Lane's street art and vintage shops, then grab a classic salt beef or smoked salmon bagel at the iconic 24-hour Beigel Bake.",
+          cost: "Paid (food/drink)",
+          coords: [51.5244, -0.0718],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 4,
+          time: "12:35 – 1:05 PM",
+          location: "HOKO Cafe (Bakery HOKO)",
+          gettingThere: "Walk ~5 min north to Bethnal Green Rd",
+          whatToSee: "Stop by Bakery HOKO on Bethnal Green Road for Japanese pastries, bread, and coffee.",
+          cost: "Paid (food/drink)",
+          coords: [51.5245, -0.0680],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 5,
+          time: "1:15 – 2:10 PM",
+          location: "Columbia Road Flower Market",
+          gettingThere: "Walk ~10 min north via Bethnal Green Rd",
+          whatToSee: "Visit before it closes at 3 PM. Great for browsing independent Victorian shopfronts, art galleries, and cozy pubs like The Royal Oak.",
+          cost: "Free to browse / Paid: drinks/shopping",
+          coords: [51.5289, -0.0706],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 6,
+          time: "2:25 – 3:35 PM",
+          location: "Young V&A",
+          gettingThere: "Walk ~10 min east via Hackney Rd / Cambridge Heath Rd",
+          whatToSee: "Explore the V&A's newly transformed museum in Bethnal Green celebrating design, play, and creativity across bright, interactive galleries.",
+          cost: "Free (permanent collection) / Special exhibitions: Ticketed",
+          coords: [51.5290, -0.0548],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 7,
+          time: "3:45 – 4:10 PM",
+          location: "Shoreditch High Street Station (Stop K)",
+          gettingThere: "Take Bus 388 or 8 from Bethnal Green to Shoreditch High Street Station (Stop K)",
+          whatToSee: "Hop on the bus west along Bethnal Green Road into the heart of Shoreditch.",
+          cost: "Paid (bus fare)",
+          coords: [51.5236, -0.0774],
+          segmentFromPrev: "tube"
+        },
+        {
+          stop: 8,
+          time: "4:15 – 5:15 PM",
+          location: "Old Spitalfields Market",
+          gettingThere: "Walk ~5 min south from Shoreditch High Street Station",
+          whatToSee: "Head back to Old Spitalfields Market for a second browse, late-afternoon atmosphere, or any stalls you missed earlier.",
+          cost: "Free to browse / Paid: shopping/drinks",
+          coords: [51.5197, -0.0754],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 9,
+          time: "5:30 PM+",
+          location: "Babel Grill House (Brick Lane)",
+          gettingThere: "Walk ~5 min east to Brick Lane",
+          whatToSee: "Wrap up your East London walk with a relaxed dinner on Brick Lane.",
+          cost: "Paid (dinner)",
+          coords: [51.5191, -0.0715],
+          segmentFromPrev: "walk"
+        }
+      ],
+      day3: [
+        {
+          stop: 1,
+          time: "9:45 AM - 9:55 AM",
+          location: "Whitechapel Gallery",
+          gettingThere: "Starting point",
+          whatToSee: "Leave Whitechapel Gallery around 9:35 AM for a 10-minute walk to Aldgate East Station (arrive by 9:45 AM).",
+          cost: "Free",
+          coords: [51.5160, -0.0701],
+          segmentFromPrev: null
+        },
+        {
+          stop: 2,
+          time: "9:58 – 10:26 AM",
+          location: "Aldgate East → Trafalgar Square",
+          gettingThere: "Choose either Tube (District Line) or Bus 15",
+          whatToSee: "Option 1 (Tube): Enter via Entrance 3, go to Westbound Platform 1, take the District Line toward Richmond (9:58) / Ealing Broadway (10:03) / Wimbledon (10:05) to Embankment, exit via Charing Cross / Villiers St, then walk to Trafalgar Square.<br><br>Option 2 (Bus): From Aldgate East Station Stop J, take Bus 15 to Charing Cross and walk to Trafalgar Square (arrives 10:26 AM).",
+          cost: "Paid (Tube/bus fare)",
+          coords: [51.5152, -0.0722],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 3,
+          time: "10:30 AM – 12:30 PM",
+          location: "The National Gallery",
+          gettingThere: "Meet at Trafalgar Square for your 10:30 AM tour",
+          whatToSee: "Explore masterpieces from the 13th to 19th centuries in Trafalgar Square, starting with your scheduled tour at 10:30 AM.",
+          cost: "Free (permanent collection)",
+          coords: [51.5089, -0.1283],
+          segmentFromPrev: "tube"
+        },
+        {
+          stop: 4,
+          time: "12:30 – 2:00 PM",
+          location: "Lunch near Covent Garden / Bloomsbury",
+          gettingThere: "Walk ~15 min north from Trafalgar Square",
+          whatToSee: "Grab a relaxed lunch and coffee along the way between the National Gallery and the British Museum.",
+          cost: "Paid (food/drink)",
+          coords: [51.5145, -0.1255],
+          segmentFromPrev: "walk"
+        },
+        {
+          stop: 5,
+          time: "2:15 – 4:00 PM",
+          location: "The British Museum",
+          gettingThere: "Walk ~5–10 min north into Bloomsbury",
+          whatToSee: "Spend the afternoon exploring the Great Court, Rosetta Stone, Egyptian mummies, and world history galleries. Wrap up the day at 4:00 PM.",
+          cost: "Free (permanent collection)",
+          coords: [51.5194, -0.1270],
+          segmentFromPrev: "walk"
+        }
+      ]
+    };
+
+    let map;
+    let markersLayer;
+    let routesLayer;
+    let activeDayKey = "day1";
+    let activeStopNumber = null;
+    let isTimelineExpanded = false;
+    let isMapExpanded = false;
+    const markerRefs = {};
+
+    // Toggle full-screen expanded view for the itinerary timeline
+    function setTimelineExpanded(expanded) {
+      isTimelineExpanded = expanded;
+      const section = document.getElementById("timeline-section");
+      const iconExpand = document.getElementById("icon-expand");
+      const iconCollapse = document.getElementById("icon-collapse");
+      const btn = document.getElementById("btn-expand-timeline");
+      if (!section || !iconExpand || !iconCollapse || !btn) return;
+
+      if (expanded) {
+        if (isMapExpanded) setMapExpanded(false);
+        section.classList.add("fixed", "inset-4", "sm:inset-6", "z-[1100]", "!h-auto", "!w-auto", "!max-w-none");
+        section.classList.remove("relative", "w-full", "h-[75vh]", "sm:col-span-2", "sm:h-full");
+        iconExpand.classList.add("hidden");
+        iconCollapse.classList.remove("hidden");
+        btn.setAttribute("aria-label", "Collapse timeline");
+        btn.setAttribute("title", "Collapse timeline");
+      } else {
+        section.classList.remove("fixed", "inset-4", "sm:inset-6", "z-[1100]", "!h-auto", "!w-auto", "!max-w-none");
+        section.classList.add("relative", "w-full", "h-[75vh]", "sm:col-span-2", "sm:h-full");
+        iconExpand.classList.remove("hidden");
+        iconCollapse.classList.add("hidden");
+        btn.setAttribute("aria-label", "Expand timeline");
+        btn.setAttribute("title", "Expand timeline");
+      }
+    }
+
+    // Toggle full-screen expanded view for the map
+    function setMapExpanded(expanded) {
+      isMapExpanded = expanded;
+      const card = document.getElementById("map-card");
+      const mapEl = document.getElementById("map");
+      const iconExpand = document.getElementById("icon-map-expand");
+      const iconCollapse = document.getElementById("icon-map-collapse");
+      const btn = document.getElementById("btn-expand-map");
+      const gmapsLink = document.getElementById("google-maps-link");
+      if (!card || !mapEl || !iconExpand || !iconCollapse || !btn) return;
+
+      if (expanded) {
+        if (isTimelineExpanded) setTimelineExpanded(false);
+        card.classList.add("fixed", "inset-4", "sm:inset-6", "z-[1100]", "h-[calc(100vh-2rem)]", "sm:h-[calc(100vh-3rem)]");
+        card.classList.remove("relative");
+        mapEl.classList.remove("aspect-[5/3]", "min-h-[260px]");
+        mapEl.classList.add("h-full");
+        if (gmapsLink) {
+          gmapsLink.classList.add("fixed", "bottom-8", "sm:bottom-10", "left-1/2", "-translate-x-1/2", "z-[1200]", "!w-auto", "shadow-lg", "bg-white/95", "backdrop-blur-sm");
+          gmapsLink.classList.remove("w-full");
+        }
+        iconExpand.classList.add("hidden");
+        iconCollapse.classList.remove("hidden");
+        btn.setAttribute("aria-label", "Collapse map");
+        btn.setAttribute("title", "Collapse map");
+      } else {
+        card.classList.remove("fixed", "inset-4", "sm:inset-6", "z-[1100]", "h-[calc(100vh-2rem)]", "sm:h-[calc(100vh-3rem)]");
+        card.classList.add("relative");
+        mapEl.classList.add("aspect-[5/3]", "min-h-[260px]");
+        mapEl.classList.remove("h-full");
+        if (gmapsLink) {
+          gmapsLink.classList.remove("fixed", "bottom-8", "sm:bottom-10", "left-1/2", "-translate-x-1/2", "z-[1200]", "!w-auto", "shadow-lg", "bg-white/95", "backdrop-blur-sm");
+          gmapsLink.classList.add("w-full");
+        }
+        iconExpand.classList.remove("hidden");
+        iconCollapse.classList.add("hidden");
+        btn.setAttribute("aria-label", "Expand map");
+        btn.setAttribute("title", "Expand map");
+      }
+
+      // Redraw Leaflet map tiles and refit after container size changes
+      setTimeout(() => {
+        if (map) map.invalidateSize();
+      }, 50);
+    }
+
+    // Initialize Leaflet map with Jawg.Streets tiles
+    function initMap() {
+      map = L.map("map", {
+        zoomControl: true,
+        scrollWheelZoom: false
+      }).setView([51.509, -0.108], 13);
+
+      L.tileLayer("https://tile.jawg.io/jawg-streets/{z}/{x}/{y}{r}.png?access-token={accessToken}", {
+        attribution: '<a href="https://jawg.io" title="Tiles Courtesy of Jawg Maps" target="_blank">&copy; <b>Jawg</b>Maps</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        minZoom: 0,
+        maxZoom: 22,
+        accessToken: "cdxONwwSq2euwAL0nxIhLKeVRtcNdXDdhhDbC4F3BheltshvYMCB1e2pIrp64z4k"
+      }).addTo(map);
+
+      routesLayer = L.layerGroup().addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    // Create a numbered circular divIcon
+    function createNumberedIcon(stopNum, isActive) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="stop-marker ${isActive ? "is-active" : ""}">${stopNum}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        popupAnchor: [0, -14]
+      });
+    }
+
+    // Highlight synchronized timeline item and marker
+    function setActiveStop(stopNum, shouldPan = false) {
+      activeStopNumber = stopNum;
+
+      // Update timeline items
+      document.querySelectorAll("#timeline-body .timeline-item").forEach((el) => {
+        const elStop = Number(el.dataset.stop);
+        if (elStop === stopNum) {
+          el.classList.add("bg-orange-50/90", "is-active");
+          el.classList.remove("hover:bg-zinc-50");
+        } else {
+          el.classList.remove("bg-orange-50/90", "is-active");
+          el.classList.add("hover:bg-zinc-50");
+        }
+      });
+
+      // Update map markers
+      Object.entries(markerRefs).forEach(([key, marker]) => {
+        const num = Number(key);
+        const isCurrent = num === stopNum;
+        marker.setIcon(createNumberedIcon(num, isCurrent));
+        marker.setZIndexOffset(isCurrent ? 1000 : 0);
+        if (isCurrent && shouldPan) {
+          map.panTo(marker.getLatLng(), { animate: true, duration: 0.4 });
+          marker.openPopup();
+        }
+      });
+    }
+
+    // Render selected day's route, markers, and table rows
+    function renderDay(dayKey) {
+      activeDayKey = dayKey;
+      activeStopNumber = null;
+      const stops = ITINERARY_DATA[dayKey];
+
+      // Clear previous layers & refs
+      routesLayer.clearLayers();
+      markersLayer.clearLayers();
+      Object.keys(markerRefs).forEach((k) => delete markerRefs[k]);
+
+      // Update Google Maps external route link
+      const gmapsLink = document.getElementById("google-maps-link");
+      if (gmapsLink && GOOGLE_MAPS_LINKS[dayKey]) {
+        gmapsLink.href = GOOGLE_MAPS_LINKS[dayKey];
+      }
+
+      // Toggle button styles
+      const activeTabClass = "flex-1 lg:flex-none text-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 bg-white text-zinc-900 shadow-sm cursor-pointer";
+      const inactiveTabClass = "flex-1 lg:flex-none text-center px-3 py-1.5 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 text-zinc-600 hover:text-zinc-900 cursor-pointer";
+      ["day1", "day2", "day3"].forEach((key) => {
+        const btn = document.getElementById(`btn-${key}`);
+        if (!btn) return;
+        const isActive = key === dayKey;
+        btn.className = isActive ? activeTabClass : inactiveTabClass;
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+
+      const bounds = [];
+
+      // Draw route polylines and markers for each stop
+      stops.forEach((item, index) => {
+        bounds.push(item.coords);
+
+        if (index > 0) {
+          const prev = stops[index - 1];
+          const isTransit = item.segmentFromPrev === "tube";
+          L.polyline([prev.coords, item.coords], {
+            color: isTransit ? "#d94626" : "#18181b",
+            weight: 3,
+            opacity: 0.75,
+            dashArray: isTransit ? "6, 8" : null
+          }).addTo(routesLayer);
+        }
+
+        const marker = L.marker(item.coords, {
+          icon: createNumberedIcon(item.stop, false)
+        })
+          .bindPopup(`
+            <div class="font-medium text-zinc-900">${item.stop}. ${item.location}</div>
+            <div class="text-xs text-zinc-500 mt-0.5">${item.time}</div>
+          `)
+          .addTo(markersLayer);
+
+        marker.on("mouseover", () => setActiveStop(item.stop, false));
+        marker.on("click", () => setActiveStop(item.stop, false));
+
+        markerRefs[item.stop] = marker;
+      });
+
+      // Fit map view cleanly around the day's route
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+      }
+
+      // Render stacked timeline items
+      const timelineBody = document.getElementById("timeline-body");
+      timelineBody.innerHTML = "";
+
+      stops.forEach((item, index) => {
+        const isLast = index === stops.length - 1;
+        const wrapper = document.createElement("div");
+        wrapper.className = "relative pl-8 sm:pl-10";
+
+        // Vertical connecting line
+        if (!isLast) {
+          const line = document.createElement("div");
+          line.className = "absolute left-[11px] sm:left-[13px] top-6 -bottom-6 w-px bg-zinc-200";
+          wrapper.appendChild(line);
+        }
+
+        const card = document.createElement("div");
+        card.dataset.stop = item.stop;
+        card.className = "timeline-item relative rounded-xl bg-white p-4 sm:p-5 cursor-pointer hover:bg-zinc-50";
+
+        card.innerHTML = `
+          <div class="timeline-dot absolute -left-[28px] sm:-left-[35px] top-5 h-3.5 w-3.5 rounded-full bg-zinc-900 border-2 border-white ring-2 ring-zinc-200"></div>
+          <div class="flex flex-col items-start gap-1 pb-3 border-b border-zinc-100 text-left">
+            <span class="text-sm font-medium text-zinc-500">${item.time}</span>
+            <h2 class="text-base font-semibold text-zinc-900">${item.location}</h2>
+            <span class="text-xs font-medium text-zinc-600">${item.cost}</span>
+          </div>
+          <div class="mt-3 flex flex-col items-start gap-1.5 text-sm leading-relaxed text-left">
+            <p class="text-zinc-500">${item.gettingThere}</p>
+            <p class="text-zinc-700">${item.whatToSee}</p>
+          </div>
+        `;
+
+        card.addEventListener("mouseenter", () => setActiveStop(item.stop, false));
+        card.addEventListener("click", () => setActiveStop(item.stop, true));
+
+        wrapper.appendChild(card);
+        timelineBody.appendChild(wrapper);
+      });
+    }
+
+    // Boot application
+    const DEVELOPER_PASSWORD_HASH = "7476d6992b5478a7ae156c324ace322aa968036d8a4f3e8db40b3b41fadb5f8d";
+    let appInitialized = false;
+
+    async function sha256Hex(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function unlockApp() {
+      const gate = document.getElementById("password-gate");
+      const content = document.getElementById("app-content");
+      if (gate) gate.classList.add("hidden");
+      if (content) content.classList.remove("hidden");
+
+      if (!appInitialized) {
+        appInitialized = true;
+        initMap();
+        renderDay("day1");
+      } else if (map) {
+        setTimeout(() => map.invalidateSize(), 50);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("password-form");
+      const input = document.getElementById("password-input");
+      const errorEl = document.getElementById("password-error");
+
+      if (sessionStorage.getItem("itinerary_unlocked") === "true") {
+        unlockApp();
+      }
+
+      if (form) {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const entered = input ? input.value : "";
+          const hash = await sha256Hex(entered);
+          if (hash === DEVELOPER_PASSWORD_HASH) {
+            sessionStorage.setItem("itinerary_unlocked", "true");
+            if (errorEl) errorEl.classList.add("hidden");
+            unlockApp();
+          } else {
+            if (errorEl) errorEl.classList.remove("hidden");
+            if (input) {
+              input.value = "";
+              input.focus();
+            }
+          }
+        });
+      }
+
+      // Date toggle tab listeners
+      document.getElementById("btn-day1").addEventListener("click", () => {
+        if (activeDayKey !== "day1") renderDay("day1");
+      });
+      document.getElementById("btn-day2").addEventListener("click", () => {
+        if (activeDayKey !== "day2") renderDay("day2");
+      });
+      document.getElementById("btn-day3").addEventListener("click", () => {
+        if (activeDayKey !== "day3") renderDay("day3");
+      });
+
+      // Expand/collapse listeners for timeline and map
+      const btnExpandTimeline = document.getElementById("btn-expand-timeline");
+      if (btnExpandTimeline) {
+        btnExpandTimeline.addEventListener("click", () => {
+          setTimelineExpanded(!isTimelineExpanded);
+        });
+      }
+
+      const btnExpandMap = document.getElementById("btn-expand-map");
+      if (btnExpandMap) {
+        btnExpandMap.addEventListener("click", () => {
+          setMapExpanded(!isMapExpanded);
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (isTimelineExpanded) setTimelineExpanded(false);
+          if (isMapExpanded) setMapExpanded(false);
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        if (map) map.invalidateSize();
+      });
+    });
+  </script>
+</body>
+</html>
